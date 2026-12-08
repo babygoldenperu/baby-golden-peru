@@ -257,9 +257,11 @@ async function loadSales(){
     salesItemsCache=new Map();
     const orderIds=salesOrdersCache.map(o=>o.id).filter(Boolean);
     if(orderIds.length){
-      const ir=await sb.from("pedido_items").select("pedido_id,producto_id,nombre,precio,cantidad,subtotal").in("pedido_id",orderIds);
+      // La lectura administrativa se realiza mediante RPC SECURITY DEFINER,
+      // que valida es_administrador() y evita depender del RLS del cliente.
+      const ir=await sb.rpc("admin_listar_items_pedidos",{p_pedido_ids:orderIds});
       if(ir.error)throw ir.error;
-      (ir.data||[]).forEach(item=>{
+      (Array.isArray(ir.data)?ir.data:[]).forEach(item=>{
         const arr=salesItemsCache.get(item.pedido_id)||[];
         arr.push(item);salesItemsCache.set(item.pedido_id,arr);
       });
